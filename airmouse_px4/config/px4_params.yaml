@@ -1,0 +1,16 @@
+px4_state_node:
+  ros__parameters:
+    low_battery_voltage: 10.5
+    heartbeat_timeout_sec: 2.0
+
+vehicle_odometry_node:
+  ros__parameters:
+    publish_tf: true
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"
+
+offboard_control_node:
+  ros__parameters:
+    target_altitude_m: 1.0
+    setpoint_rate_hz: 20.0
+    arm_delay_sec: 2.0
