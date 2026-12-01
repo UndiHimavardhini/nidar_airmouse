@@ -1,0 +1,18 @@
+rangefinder_node:
+  ros__parameters:
+    input_topic: "/airmouse/rangefinder"
+    output_topic: "/airmouse/altitude_est"
+    sensor_min_range: 0.05
+    sensor_max_range: 8.0
+    filter_window_size: 5
+
+obstacle_detection_node:
+  ros__parameters:
+    input_topic: "/scan"
+    output_topic: "/airmouse/obstacle_info"
+    front_stop_distance: 1.05
+    side_clearance_distance: 0.80
+
+obstacle_fusion_node:
+  ros__parameters:
+    obstacle_input_topic: "/airmouse/obstacle_info"
