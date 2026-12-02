@@ -1,3 +1,4 @@
+
 <?xml version="1.0"?>
 <package format="3">
   <name>airmouse_perception</name>
@@ -13,6 +14,7 @@
   <depend>std_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>visualization_msgs</depend>
+  <depend>cv_bridge</depend>
 
   <export>
     <build_type>ament_python</build_type>
