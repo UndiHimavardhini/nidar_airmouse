@@ -23,3 +23,13 @@ mission_manager_node:
     home_radius: 0.4
     odom_timeout: 1.0
     odom_topic: /odom
+
+path_planning_node:
+  ros__parameters:
+    inflation_radius: 0.35
+    planning_period: 2.0
+    occupied_threshold: 50
+    flight_altitude: 1.0
+    base_frame: "base_link"
+    map_topic: "/map"
+    mission_topic: "/airmouse/mission_state"
