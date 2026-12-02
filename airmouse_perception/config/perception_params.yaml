@@ -1,3 +1,4 @@
+
 rangefinder_node:
   ros__parameters:
     input_topic: "/airmouse/rangefinder"
@@ -16,3 +17,17 @@ obstacle_detection_node:
 obstacle_fusion_node:
   ros__parameters:
     obstacle_input_topic: "/airmouse/obstacle_info"
+
+camera_driver_node:
+  ros__parameters:
+    input_topic: "/airmouse/camera/image_raw"
+    output_topic: "/airmouse/camera/image"
+    frame_id: "camera_link"
+
+survivor_detection_node:
+  ros__parameters:
+    input_topic: "/airmouse/camera/image"
+    count_topic: "/airmouse/survivor_count"
+    min_contour_area: 150.0
+    match_distance: 100.0
+    track_timeout: 2.0
