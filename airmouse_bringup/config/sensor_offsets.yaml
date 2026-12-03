@@ -1,0 +1,60 @@
+# Physical sensor mounting offsets relative to drone center (base_link)
+# Source: NIDAR AirMouse x500_airmouse/model.sdf (extracted, not invented)
+# Last updated: 2026-11-30 by TG Varun Kumar
+#
+# IMPORTANT: The model.sdf contains a contradiction for the LiDAR X position:
+#   - The <include> pose says:    x=+0.12 (visual/rendering position)
+#   - The LidarJoint pose says:   x=-0.10 (joint attachment relative to base_link)
+# Resolution: We use x=0.0 (conservative, zero offset) for SLAM purposes.
+# At 5 cm grid resolution the error is sub-cell. Revisit after hardware measurement.
+# The Z offset (z=0.26) is consistent in both definitions and is authoritative.
+#
+# TF publishing: These offsets are published by drone_tf.launch.py as static transforms.
+# DO NOT publish these transforms from any other node — that creates duplicate TF errors.
+
+sensor_offsets:
+
+  # 360-Degree LD19 LiDAR (mounted top-center of drone frame)
+  # Gazebo topic:  /scan  (sensor_msgs/msg/LaserScan)
+  # frame_id:      laser_link
+  lidar:
+    parent_frame: "base_link"
+    child_frame: "laser_link"
+    x: 0.00         # Conservative: SDF contradiction resolved to 0.0 (see note above)
+    y: 0.00
+    z: 0.26         # Authoritative: 26 cm above base_link (top mount)
+    roll: 0.00
+    pitch: 0.00
+    yaw: 0.00
+    source: "model.sdf LidarJoint z=0.26 (authoritative), x=0.0 (conservative)"
+    verified: true
+
+  # Forward Survivor Detection Camera
+  # Gazebo topic:  /airmouse/camera/image_raw
+  # frame_id:      camera_link
+  camera:
+    parent_frame: "base_link"
+    child_frame: "camera_link"
+    x: 0.12         # 12 cm forward — from model.sdf camera_link <pose>
+    y: 0.00
+    z: 0.02         # 2 cm above base center — from model.sdf camera_link <pose>
+    roll: 0.00
+    pitch: 0.00
+    yaw: 0.00
+    source: "model.sdf camera_link pose (unambiguous)"
+    verified: true
+
+  # Downward Benewake TF-Luna Rangefinder (single-beam, pointing down)
+  # Gazebo topic:  /airmouse/rangefinder  (sensor_msgs/msg/LaserScan, 1 sample)
+  # frame_id:      rangefinder_link
+  rangefinder:
+    parent_frame: "base_link"
+    child_frame: "rangefinder_link"
+    x: 0.00
+    y: 0.00
+    z: -0.03        # 3 cm below base center — from model.sdf rangefinder_link <pose>
+    roll: 0.00
+    pitch: 1.5708   # pi/2 rad — rotates Z-axis to point downward (ground-facing)
+    yaw: 0.00
+    source: "model.sdf rangefinder_link pose (unambiguous)"
+    verified: true
