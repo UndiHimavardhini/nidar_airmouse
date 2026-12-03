@@ -1,0 +1,96 @@
+# ROS 2 Jazzy slam_toolbox — Online Async 2D Occupancy Grid Mapping
+# Target hardware: Raspberry Pi 4B (4-core ARM Cortex-A72, 4 GB RAM)
+# LiDAR: LD19 360-degree, 12m range, ~10 Hz
+# Resolution: 5 cm (competition blueprint requirement)
+#
+# Node name in full_mission.launch.py: slam_toolbox
+# Loaded via: slam_params_file
+
+slam_toolbox:
+  ros__parameters:
+
+    # ── Solver Plugin ──────────────────────────────────────────────────────────
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # ── ROS 2 Coordinate Frames ────────────────────────────────────────────────
+    # Matches vehicle_odometry_node.py: frame_id='odom', child_frame_id='base_link'
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+
+    # ── LiDAR Topic ───────────────────────────────────────────────────────────
+    scan_topic: /scan
+
+    # ── Operation Mode ────────────────────────────────────────────────────────
+    mode: mapping
+
+    # ── Map Saving ────────────────────────────────────────────────────────────
+    use_map_saver: true
+
+    # ── Scan Matching ─────────────────────────────────────────────────────────
+    use_scan_matching: true
+    use_scan_barycenter: true
+
+    # ── Scan Processing Rate ──────────────────────────────────────────────────
+    throttle_scans: 1
+    minimum_time_interval: 0.10
+
+    # ── Map Resolution ────────────────────────────────────────────────────────
+    resolution: 0.05
+
+    # ── LiDAR Range Limits ────────────────────────────────────────────────────
+    max_laser_range: 12.0
+    min_laser_range: 0.15
+
+    # ── TF & Update Timing ────────────────────────────────────────────────────
+    transform_publish_period: 0.02
+    restamp_tf: false
+    transform_timeout: 0.20
+    tf_buffer_duration: 30.0
+    enable_interactive_mode: false
+
+    # ── Motion Gating & Scan Buffer ───────────────────────────────────────────
+    minimum_travel_distance: 0.25
+    minimum_travel_heading: 0.25
+    check_min_dist_and_heading_precisely: false
+
+    # ── Memory Management ─────────────────────────────────────────────────────
+    stack_size_to_use: 40000000
+
+    # ── Map Publication ───────────────────────────────────────────────────────
+    map_update_interval: 1.0
+
+    # ── Loop Closure ──────────────────────────────────────────────────────────
+    do_loop_closing: true
+
+    # ── Scan Matcher Correlation Settings ─────────────────────────────────────
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+
+    # ── Loop Closure Search ───────────────────────────────────────────────────
+    loop_search_space_dimension: 8.0
+    loop_search_space_resolution: 0.05
+    loop_search_space_smear_deviation: 0.03
+
+    # ── Scan Buffer ───────────────────────────────────────────────────────────
+    scan_buffer_size: 10
+    scan_buffer_maximum_scan_distance: 12.0
+
+    # ── Scan Matching Thresholds ──────────────────────────────────────────────
+    link_match_minimum_response_fine: 0.1
+    link_scan_maximum_distance: 1.5
+
+    # ── Loop Closure Thresholds ───────────────────────────────────────────────
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # ── Debug ─────────────────────────────────────────────────────────────────
+    debug_logging: false
