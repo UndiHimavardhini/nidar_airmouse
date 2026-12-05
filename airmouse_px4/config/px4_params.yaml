@@ -11,6 +11,6 @@ vehicle_odometry_node:
 
 offboard_control_node:
   ros__parameters:
-    target_altitude_m: 1.0
+    target_altitude_m: 1.25
     setpoint_rate_hz: 20.0
     arm_delay_sec: 2.0

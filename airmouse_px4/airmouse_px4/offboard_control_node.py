@@ -3,7 +3,7 @@ import math
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from std_msgs.msg import Bool, Float32
+from std_msgs.msg import Bool, Float32, String
 from geometry_msgs.msg import Twist
 from px4_msgs.msg import (
     OffboardControlMode,
@@ -22,7 +22,7 @@ class OffboardControlNode(Node):
         super().__init__('offboard_control_node')
 
         self.declare_parameter('setpoint_rate_hz', 20.0)
-        self.declare_parameter('target_altitude_m', 1.0)
+        self.declare_parameter('target_altitude_m', 1.25)
         self.declare_parameter('max_horizontal_speed_mps', 0.45)
         self.declare_parameter('max_vertical_speed_mps', 0.50)
         self.declare_parameter('max_yaw_rate_radps', 0.60)
@@ -40,7 +40,8 @@ class OffboardControlNode(Node):
         self.tick_count = 0
         self.yaw_ned = 0.0
         self.odom_ready = False
-        self.land_requested = False
+        self.mission_state = 'INIT'
+        self.land_sent = False
 
         # Desired body-frame ENU velocities: linear.x = forward, linear.y = left, angular.z = yaw left
         self.cmd_fwd = 0.0
@@ -53,6 +54,7 @@ class OffboardControlNode(Node):
         self.create_subscription(
             VehicleOdometry, '/fmu/out/vehicle_odometry', self.odom_cb, qos_profile_sensor_data
         )
+        self.create_subscription(String, '/airmouse/mission_state', self.mission_cb, 10)
         self.create_subscription(Twist, '/airmouse/cmd_vel_safe', self.cmd_vel_cb, 10)
         self.create_subscription(Float32, '/airmouse/target_altitude', self.alt_cmd_cb, 10)
         self.create_subscription(Bool, '/airmouse/land_now', self.land_cb, 10)
@@ -84,6 +86,14 @@ class OffboardControlNode(Node):
         self.yaw_ned = math.atan2(siny, cosy)
         self.odom_ready = True
 
+    def mission_cb(self, msg: String):
+        new_state = msg.data.strip().upper()
+        if new_state != self.mission_state:
+            self.get_logger().info(f'Offboard mission state: {self.mission_state} -> {new_state}')
+            self.mission_state = new_state
+            if new_state == 'INIT':
+                self.land_sent = False
+
     def cmd_vel_cb(self, msg: Twist):
         self.cmd_fwd = _clamp(float(msg.linear.x), self.max_xy_mps)
         self.cmd_left = _clamp(float(msg.linear.y), self.max_xy_mps)
@@ -95,8 +105,8 @@ class OffboardControlNode(Node):
         self.target_alt_m = max(0.0, min(3.0, float(msg.data)))
 
     def land_cb(self, msg: Bool):
-        if msg.data and not self.land_requested:
-            self.land_requested = True
+        if msg.data and not self.land_sent:
+            self.land_sent = True
             self.get_logger().info('Landing requested -> sending PX4 AUTO.LAND command')
             self._send_vehicle_cmd(VehicleCommand.VEHICLE_CMD_NAV_LAND)
 
@@ -114,42 +124,61 @@ class OffboardControlNode(Node):
         self.cmd_pub.publish(msg)
 
     def control_loop(self):
-        if self.land_requested:
-            return
-
         now = self.get_clock().now()
         now_us = int(now.nanoseconds // 1000)
 
-        # 1. Stream Offboard heartbeat continuously
+        # Handle landing states cleanly
+        if self.mission_state in ('LAND', 'DONE'):
+            if not self.land_sent:
+                self.land_sent = True
+                self.get_logger().info(f'Mission state {self.mission_state} -> commanding PX4 AUTO.LAND')
+                self._send_vehicle_cmd(VehicleCommand.VEHICLE_CMD_NAV_LAND)
+            return
+
+        # 1. Stream Offboard heartbeat continuously (position altitude + horizontal velocity)
         ob = OffboardControlMode()
         ob.timestamp = now_us
         ob.position = True
         ob.velocity = True
         self.offboard_pub.publish(ob)
 
-        # 2. Switch to OFFBOARD mode (176, 1, 6) and ARM (400, 1) once stream is warm
-        if self.auto_arm and self.odom_ready and self.tick_count >= int(self.rate_hz):
+        active_flight = self.mission_state in ('TAKEOFF', 'EXPLORE', 'RETURN_EXIT')
+
+        # 2. Switch to OFFBOARD mode (176, 1, 6) and ARM (400, 1) only after TAKEOFF starts
+        if (
+            self.auto_arm
+            and active_flight
+            and self.odom_ready
+            and self.tick_count >= int(self.rate_hz)
+        ):
             if self.tick_count % int(self.rate_hz) == 0:
                 self._send_vehicle_cmd(VehicleCommand.VEHICLE_CMD_DO_SET_MODE, 1.0, 6.0)
                 self._send_vehicle_cmd(VehicleCommand.VEHICLE_CMD_COMPONENT_ARM_DISARM, 1.0)
 
-        # 3. Hover in place if no recent velocity command arrived within cmd_timeout_sec
+        # 3. Hover in place during TAKEOFF or when velocity commands time out
         cmd_fresh = (
             self.last_cmd_time is not None
             and (now - self.last_cmd_time).nanoseconds * 1e-9 <= self.cmd_timeout_sec
         )
-        fwd = self.cmd_fwd if cmd_fresh else 0.0
-        left = self.cmd_left if cmd_fresh else 0.0
-        yaw_enu = self.cmd_yaw_rate if cmd_fresh else 0.0
+        if self.mission_state in ('EXPLORE', 'RETURN_EXIT') and cmd_fresh:
+            fwd = self.cmd_fwd
+            left = self.cmd_left
+            yaw_enu = self.cmd_yaw_rate
+        else:
+            fwd = 0.0
+            left = 0.0
+            yaw_enu = 0.0
 
         # 4. Convert body ENU velocity (forward, left) -> world NED (North, East)
         right_body = -left
         vx_ned = fwd * math.cos(self.yaw_ned) - right_body * math.sin(self.yaw_ned)
         vy_ned = fwd * math.sin(self.yaw_ned) + right_body * math.cos(self.yaw_ned)
 
+        target_z_ned = -self.target_alt_m if active_flight else 0.0
+
         sp = TrajectorySetpoint()
         sp.timestamp = now_us
-        sp.position = [float('nan'), float('nan'), float(-self.target_alt_m)]
+        sp.position = [float('nan'), float('nan'), float(target_z_ned)]
         sp.velocity = [float(vx_ned), float(vy_ned), float('nan')]
         sp.yaw = float('nan')
         sp.yawspeed = float(-yaw_enu)
