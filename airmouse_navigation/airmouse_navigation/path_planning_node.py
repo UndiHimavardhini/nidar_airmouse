@@ -110,7 +110,7 @@ class PathPlanningNode(Node):
         self.declare_parameter('base_frame', 'base_link')
         self.declare_parameter('map_topic', '/map')
         self.declare_parameter(
-            'mission_topic', '/mission_state'
+            'mission_topic', '/airmouse/mission_state'
         )
 
         self.declare_parameter('min_goal_distance', 0.25)

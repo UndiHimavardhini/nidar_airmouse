@@ -8,7 +8,7 @@ from launch_ros.actions import Node
 OTHER = {
     'airmouse_px4': ['px4_state_node', 'offboard_control_node', 'vehicle_odometry_node'],
     'airmouse_perception': ['camera_driver_node', 'rangefinder_node', 'obstacle_detection_node', 'obstacle_fusion_node', 'survivor_detection_node'],
-    'airmouse_navigation': ['path_planning_node'],
+    'airmouse_navigation': ['path_planning_node', 'waypoint_follower_node'],
     'airmouse_gcs': ['gcs_bridge', 'map_exporter', 'mission_status', 'gcs_mission_bridge'],
 }
 CFG = {'airmouse_px4': 'px4_params.yaml', 'airmouse_perception': 'perception_params.yaml', 'airmouse_navigation': 'nav_params.yaml'}

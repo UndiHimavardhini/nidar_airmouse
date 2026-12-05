@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from nav_msgs.msg import OccupancyGrid
 from pathlib import Path
 
@@ -22,11 +23,17 @@ class MapExporter(Node):
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.latest_map = None
 
+        map_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+
         self.subscription = self.create_subscription(
             OccupancyGrid,
             self.map_topic,
             self.map_callback,
-            10
+            map_qos
         )
 
         self.timer = self.create_timer(
@@ -58,7 +65,6 @@ class MapExporter(Node):
 
         pixels = bytearray()
 
-        # Flip vertically because PGM images start at the top.
         for y in range(height - 1, -1, -1):
             for x in range(width):
                 value = msg.data[y * width + x]
@@ -93,10 +99,6 @@ class MapExporter(Node):
         )
 
         yaml_path.write_text(yaml_text, encoding='utf-8')
-
-        self.get_logger().info(
-            f'Map exported to {self.output_dir}'
-        )
 
 
 def main(args=None):
