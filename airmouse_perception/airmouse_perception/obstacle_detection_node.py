@@ -89,11 +89,11 @@ class ObstacleDetectionNode(Node):
         self.publisher.publish(output)
 
         if front_min < self.front_stop_distance:
-            self.get_logger().warning('Obstacle detected in front!')
+            self.get_logger().warning('Obstacle detected in front!', throttle_duration_sec=5.0)
 
         if (left_min < self.side_clearance_distance or
                 right_min < self.side_clearance_distance):
-            self.get_logger().warning('Side clearance is below safe distance!')
+            self.get_logger().warning('Side clearance is below safe distance!', throttle_duration_sec=5.0)
 
 
 def main(args=None):

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Converts /next_waypoint (PoseStamped in map frame) into body-frame
-velocity commands on /airmouse/cmd_vel_nav during EXPLORE and RETURN_EXIT.
-"""
+"""Converts /next_waypoint into body-frame velocity commands with rotate-first cornering."""
 import math
 import rclpy
 from rclpy.node import Node
@@ -19,10 +17,11 @@ class WaypointFollowerNode(Node):
     def __init__(self):
         super().__init__('waypoint_follower_node')
 
-        self.declare_parameter('cruise_speed', 0.30)
-        self.declare_parameter('kp_linear', 0.8)
-        self.declare_parameter('kp_yaw', 1.0)
-        self.declare_parameter('max_yaw_rate', 0.5)
+        self.declare_parameter('cruise_speed', 0.28)
+        self.declare_parameter('kp_linear', 0.85)
+        self.declare_parameter('kp_yaw', 1.1)
+        self.declare_parameter('max_yaw_rate', 0.45)
+        self.declare_parameter('turn_align_rad', 0.38)
         self.declare_parameter('waypoint_timeout', 3.0)
         self.declare_parameter('base_frame', 'base_link')
         self.declare_parameter('map_frame', 'map')
@@ -31,6 +30,7 @@ class WaypointFollowerNode(Node):
         self.kp_linear = float(self.get_parameter('kp_linear').value)
         self.kp_yaw = float(self.get_parameter('kp_yaw').value)
         self.max_yaw_rate = float(self.get_parameter('max_yaw_rate').value)
+        self.turn_align_rad = float(self.get_parameter('turn_align_rad').value)
         self.wp_timeout = float(self.get_parameter('waypoint_timeout').value)
         self.base_frame = str(self.get_parameter('base_frame').value)
         self.map_frame = str(self.get_parameter('map_frame').value)
@@ -48,8 +48,8 @@ class WaypointFollowerNode(Node):
         self.create_subscription(PoseStamped, '/next_waypoint', self.on_waypoint, 10)
 
         self.cmd_pub = self.create_publisher(Twist, '/airmouse/cmd_vel_nav', 10)
-        self.create_timer(0.05, self.control_loop)  # 20 Hz
-        self.get_logger().info('Waypoint follower started')
+        self.create_timer(0.05, self.control_loop)
+        self.get_logger().info('Waypoint follower started (rotate-first corner alignment active)')
 
     def _now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
@@ -65,7 +65,6 @@ class WaypointFollowerNode(Node):
         self.wp_time = self._now()
 
     def control_loop(self):
-        # mission_manager_node owns cmd_vel_nav during INIT, TAKEOFF, LAND, DONE
         if self.mission_state not in ('EXPLORE', 'RETURN_EXIT'):
             return
 
@@ -76,9 +75,13 @@ class WaypointFollowerNode(Node):
             and (self._now() - self.wp_time) <= self.wp_timeout
         )
 
-        if not wp_fresh or self.planner_status in ('NO_REACHABLE_FRONTIER', 'WAITING_FOR_MAP'):
-            # Rotate slowly in place to scan new walls when no frontier is visible yet
-            cmd.angular.z = 0.35
+        if not wp_fresh or self.planner_status == 'WAITING_FOR_MAP':
+            cmd.angular.z = 0.25
+            self.cmd_pub.publish(cmd)
+            return
+        if self.planner_status == 'NO_REACHABLE_FRONTIER' and self.mission_state == 'EXPLORE':
+            cmd.angular.z = 0.22
+            cmd.linear.x = 0.08
             self.cmd_pub.publish(cmd)
             return
 
@@ -98,16 +101,20 @@ class WaypointFollowerNode(Node):
         dx = self.waypoint.pose.position.x - bx
         dy = self.waypoint.pose.position.y - by
 
-        # World (map) delta -> drone body frame (x = forward, y = left)
         fwd = math.cos(yaw) * dx + math.sin(yaw) * dy
         left = -math.sin(yaw) * dx + math.cos(yaw) * dy
         heading_err = math.atan2(left, fwd)
 
         cmd.angular.z = _clamp(self.kp_yaw * heading_err, self.max_yaw_rate)
-        # Slow down forward motion while turning sharply
-        turn_scale = max(0.0, math.cos(heading_err))
-        cmd.linear.x = _clamp(self.kp_linear * fwd * turn_scale, self.cruise_speed)
-        cmd.linear.y = _clamp(self.kp_linear * left * turn_scale, self.cruise_speed * 0.5)
+
+        # Rotate in place first on sharp (>22 deg) corners so the drone never clips inner walls
+        if abs(heading_err) > self.turn_align_rad:
+            cmd.linear.x = 0.0
+            cmd.linear.y = 0.0
+        else:
+            turn_scale = max(0.0, math.cos(heading_err))
+            cmd.linear.x = _clamp(self.kp_linear * fwd * turn_scale, self.cruise_speed)
+            cmd.linear.y = _clamp(self.kp_linear * left * turn_scale, self.cruise_speed * 0.4)
 
         self.cmd_pub.publish(cmd)
 
