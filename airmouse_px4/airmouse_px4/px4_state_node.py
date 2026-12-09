@@ -33,7 +33,7 @@ class Px4StateNode(Node):
         )
 
         self.create_subscription(
-            VehicleStatus, '/fmu/out/vehicle_status_v4', self.status_cb, status_qos
+            VehicleStatus, '/fmu/out/vehicle_status', self.status_cb, status_qos
         )
         self.create_subscription(
             VehicleControlMode, '/fmu/out/vehicle_control_mode', self.control_mode_cb, qos_profile_sensor_data

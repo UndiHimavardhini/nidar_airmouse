@@ -25,6 +25,7 @@ setup(
         'console_scripts': [
             'px4_state_node = airmouse_px4.px4_state_node:main',
             'vehicle_odometry_node = airmouse_px4.vehicle_odometry_node:main',
+            'gz_vio_bridge_node = airmouse_px4.gz_vio_bridge_node:main',
             'offboard_control_node = airmouse_px4.offboard_control_node:main',
         ],
     },

@@ -43,6 +43,7 @@ class MissionManagerNode(Node):
         self.abort = False
         self.low_battery = False
         self.survivors = 0
+        self.planner_status = 'IDLE'
 
         self.create_subscription(
             Odometry, p('odom_topic', '/airmouse/odom'),
@@ -51,6 +52,7 @@ class MissionManagerNode(Node):
         self.create_subscription(Bool, '/airmouse/abort', self.on_abort, 10)
         self.create_subscription(Bool, '/airmouse/low_battery', self.on_battery, 10)
         self.create_subscription(Int32, '/airmouse/survivor_count', self.on_survivors, 10)
+        self.create_subscription(String, '/planner_status', self.on_planner_status, 10)
 
         self.state_pub = self.create_publisher(String, '/airmouse/mission_state', 10)
         self.cmd_pub = self.create_publisher(
@@ -78,6 +80,9 @@ class MissionManagerNode(Node):
     def on_battery(self, msg):
         self.low_battery = self.low_battery or msg.data
 
+    def on_planner_status(self, msg):
+        self.planner_status = msg.data.strip().upper()
+
     def on_survivors(self, msg):
         self.survivors = msg.data
 
@@ -92,7 +97,7 @@ class MissionManagerNode(Node):
         elapsed = self.now() - self.state_since
         odom_ok = self.odom_time is not None and self.now() - self.odom_time <= self.timeout
         flying = self.state in ('TAKEOFF', 'EXPLORE', 'RETURN_EXIT')
-        height = self.position[2] - self.home[2] if self.home else 0.0
+        height = max(self.position[2] - self.home[2], self.position[2]) if self.home else 0.0
 
         # Emergencies are checked first
         if flying and self.abort:
@@ -122,12 +127,14 @@ class MissionManagerNode(Node):
                 self.change('RETURN_EXIT', 'low battery')
             elif self.survivors >= self.survivor_target:
                 self.change('RETURN_EXIT', 'all survivors found')
+            elif self.planner_status == 'NO_REACHABLE_FRONTIER' and elapsed > 20.0:
+                self.change('RETURN_EXIT', 'all frontiers explored')
             elif elapsed > self.explore_limit:
                 self.change('RETURN_EXIT', 'time limit')
 
         elif self.state == 'RETURN_EXIT':
             away = math.dist(self.position[:2], self.home[:2])
-            if away <= self.home_radius:
+            if away <= self.home_radius or self.planner_status == 'EXIT_REACHED':
                 self.change('LAND', 'back at launch pad')
             elif elapsed > self.return_limit:
                 self.change('LAND', 'return took too long')
