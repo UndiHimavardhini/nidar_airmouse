@@ -15,11 +15,11 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 OTHER_NODES = {
-    'airmouse_px4': ['px4_state_node', 'offboard_control_node', 'vehicle_odometry_node'],
+    'airmouse_px4': ['px4_state_node', 'offboard_control_node', 'vehicle_odometry_node', 'gz_vio_bridge_node'],
     'airmouse_perception': ['camera_driver_node', 'rangefinder_node',
                             'obstacle_detection_node', 'obstacle_fusion_node',
                             'survivor_detection_node'],
-    'airmouse_navigation': ['path_planning_node'],
+    'airmouse_navigation': ['path_planning_node','waypoint_follower_node',],
     'airmouse_gcs': ['map_manager_node', 'grid_exporter_node',
                      'mission_status_node', 'telemetry_node'],
 }

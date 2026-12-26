@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>airmouse_bringup</name>
+  <version>1.0.0</version>
+  <description>Package 5: Master Launch Files &amp; 360 LiDAR SLAM Configuration for NIDAR AirMouse</description>
+  <maintainer email="varuntg4567@gmail.com">THUMBALAM-GUTTI-VARUN-KUMAR</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>launch</depend>
+  <depend>launch_ros</depend>
+  <depend>ament_index_python</depend>
+  <depend>tf2_ros</depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <depend>airmouse_px4</depend>
+  <depend>airmouse_perception</depend>
+  <depend>airmouse_navigation</depend>
+  <depend>airmouse_gcs</depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

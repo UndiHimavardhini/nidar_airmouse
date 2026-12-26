@@ -13,7 +13,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from std_msgs.msg import Bool, Int32, String
+from std_msgs.msg import Bool, Float32, Int32, String
 
 
 class MissionManagerNode(Node):
@@ -45,7 +45,7 @@ class MissionManagerNode(Node):
         self.survivors = 0
 
         self.create_subscription(
-            Odometry, p('odom_topic', '/airmouse/odom'),
+            Odometry, p('odom_topic', '/odom'),
             self.on_odom, qos_profile_sensor_data)
         self.create_subscription(Bool, '/airmouse/start', self.on_start, 10)
         self.create_subscription(Bool, '/airmouse/abort', self.on_abort, 10)
@@ -55,6 +55,11 @@ class MissionManagerNode(Node):
         self.state_pub = self.create_publisher(String, '/airmouse/mission_state', 10)
         self.cmd_pub = self.create_publisher(
             Twist, p('cmd_topic', '/airmouse/cmd_vel_nav'), 10)
+        self.target_alt_pub = self.create_publisher(
+            Float32, '/airmouse/target_altitude', 10)
+        self.land_pub = self.create_publisher(
+            Bool, '/airmouse/land_now', 10)
+        self.land_timeout_warned = False
 
         self.create_timer(0.1, self.step)  # 10 times per second
         self.get_logger().info('Mission manager started: waiting in INIT')
@@ -135,20 +140,26 @@ class MissionManagerNode(Node):
         elif self.state == 'LAND':
             if odom_ok and height <= 0.15:
                 self.change('DONE', 'on the ground')
-            elif elapsed > self.land_limit:
-                self.change('DONE', 'landing time limit')
+            elif elapsed > self.land_limit and not self.land_timeout_warned:
+                self.get_logger().error(
+                    'Landing timeout: remaining in LAND until ground contact is confirmed')
+                self.land_timeout_warned = True
 
         self.publish()
 
     def publish(self):
         self.state_pub.publish(String(data=self.state))
+
+        if self.state == 'TAKEOFF' and self.home is not None:
+            target = Float32()
+            target.data = float(self.home[2] + self.takeoff_height)
+            self.target_alt_pub.publish(target)
+
+        if self.state == 'LAND':
+            self.land_pub.publish(Bool(data=True))
+
         if self.state in ('INIT', 'TAKEOFF', 'LAND', 'DONE'):
-            cmd = Twist()
-            if self.state == 'TAKEOFF':
-                cmd.linear.z = self.climb_speed
-            elif self.state == 'LAND':
-                cmd.linear.z = -self.land_speed
-            self.cmd_pub.publish(cmd)
+            self.cmd_pub.publish(Twist())
 
 
 def main(args=None):

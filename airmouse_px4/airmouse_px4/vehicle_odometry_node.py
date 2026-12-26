@@ -3,7 +3,6 @@ import math
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from std_msgs.msg import Float32
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import TransformStamped
 from tf2_ros import TransformBroadcaster
@@ -24,7 +23,6 @@ class VehicleOdometryNode(Node):
 
         self.tf_broadcaster = TransformBroadcaster(self)
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
-        self.alt_pub = self.create_publisher(Float32, '/airmouse/altitude_est', 10)
 
         self.create_subscription(
             VehicleOdometry,
@@ -79,8 +77,6 @@ class VehicleOdometryNode(Node):
         odom.twist.twist.angular.z = -float(msg.angular_velocity[2])
         self.odom_pub.publish(odom)
 
-        # Publish clean ENU altitude estimate
-        self.alt_pub.publish(Float32(data=float(enu_z)))
 
         # Broadcast odom -> base_link TF
         if self.publish_tf:
